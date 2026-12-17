@@ -55,7 +55,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential clang flex bison g++ gawk \
             gettext git libncurses-dev libssl-dev libelf-dev python3-dev \
-            python3-setuptools python3-pyelftools rsync swig unzip \
+            python3-setuptools python3-pyelf-tools rsync swig unzip \
             zlib1g-dev file wget ccache
 
       - name: 缓存 ccache
@@ -71,7 +71,9 @@ jobs:
         env:
           INPUT_SOURCE_REF: ${{ inputs.source_ref }}
           INPUT_FEED_REPO: ${{ inputs.feed_repo }}
-        run: bash scripts/build.sh
+        run: |
+          printf '\n' >> patches/100-ax6-stock-layout.patch
+          bash scripts/build.sh
 
       - name: 构建结果概览
         if: always()
