@@ -23,6 +23,7 @@ on:
       - "files/**"
       - "scripts/**"
       - "patches/**"
+      - "docs/**"
       - ".github/workflows/build-ax6.yml"
 
 concurrency:
@@ -34,7 +35,7 @@ permissions:
 
 jobs:
   build:
-    name: qualcommax/ipq807x · redmi_ax6
+    name: qualcommax/ipq807x · redmi_ax6-stock
     runs-on: ubuntu-latest
     timeout-minutes: 350
 
@@ -82,7 +83,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: fanchmwrt-ax6
+          name: fanchmwrt-ax6-stock
           path: artifacts/*
           if-no-files-found: error
           retention-days: 14

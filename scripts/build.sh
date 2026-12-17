@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # FanchmWrt -> 红米 AX6（Redmi AX6 / qualcommax ipq807x）固件构建脚本（GitHub Actions 内执行）
 #
-# 产物：factory.ubi（U-Boot Web 刷入用）、sysupgrade.bin（以后 LuCI 升级用）
+# 产物：*-redmi_ax6-stock-squashfs-factory.ubi（U-Boot Web 刷入用）、...-sysupgrade.bin（以后 LuCI 升级用）
+# 分区布局：redmi_ax6-stock（适配 Skylakc 社区 U-Boot/MIBIB 的合并单 rootfs 大分区，
+#           详见 docs/ax6-partition-layout.md；不要与 OpenWrt 官方 redmi_ax6 布局混刷）
 # 额外集成：OpenClash（vernesong/OpenClash 源码包注入）、中文界面、UPnP（fanchmwrt 默认已含
 #          luci-app-upnp，补中文 + nftables 守护进程）、miniupnpd 私网 IP 日志降级、
 #          默认 LAN 10.0.0.1 + failsafe、首启中文、软件源清华主源 + 南大备用
@@ -23,14 +25,25 @@ case "$FEED_PRESET" in
 	*)            VERSION_REPO="$FEED_PRESET" ;;
 esac
 TARGET_DIR="bin/targets/qualcommax/ipq807x"
-# AX6 stock 布局 rootfs 分区上限（DTS: reg = <0x2dc0000 0x5220000>）
-IMAGE_LIMIT=86114304
+# Skylakc U-Boot 的 ax6-uboot-mibib.bin 分区表：单个合并 rootfs = 0xa00000 起 0x6640000 字节
+IMAGE_LIMIT=$((0x6640000))
 
 log() { printf '\n=== %s ===\n' "$*"; }
 
 log "源码: $SOURCE_REPO @ $SOURCE_REF"
 git clone --depth 1 --branch "$SOURCE_REF" "$SOURCE_REPO" "$BUILD_ROOT"
 cd "$BUILD_ROOT"
+
+log "注入 AX6 stock 布局补丁（适配 Skylakc U-Boot/MIBIB 的合并单 rootfs 分区）"
+git apply --verbose "$WORKSPACE/patches/100-ax6-stock-layout.patch"
+[ -f target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq8071-ax6-stock.dts ] || {
+	echo "::error title=补丁未生效::缺少 ipq8071-ax6-stock.dts"
+	exit 1
+}
+grep -q 'Device/redmi_ax6-stock' target/linux/qualcommax/image/ipq807x.mk || {
+	echo "::error title=补丁未生效::ipq807x.mk 中没有 redmi_ax6-stock"
+	exit 1
+}
 
 log "注入 OpenClash 包（luci-app-openclash @ ${OPENCLASH_REF:0:7}）"
 # 不在任何 feed 里：单独浅取到工作区（不放进 openwrt 顶层，避免被 feed 扫描），只拷包目录
@@ -74,7 +87,7 @@ log "生成 .config"
 cat > .config <<'EOF'
 CONFIG_TARGET_qualcommax=y
 CONFIG_TARGET_qualcommax_ipq807x=y
-CONFIG_TARGET_qualcommax_ipq807x_DEVICE_redmi_ax6=y
+CONFIG_TARGET_qualcommax_ipq807x_DEVICE_redmi_ax6-stock=y
 CONFIG_CCACHE=y
 EOF
 
@@ -179,9 +192,15 @@ else
 	echo "OK  Web 服务器 uhttpd（无 nginx）"
 fi
 
+grep -q 'redmi_ax6-stock' "$TARGET_DIR/profiles.json" 2>/dev/null || {
+	echo "::error title=profile 不正确::profiles.json 中没有 redmi_ax6-stock"
+	exit 1
+}
+echo "OK  profiles.json 包含 redmi_ax6-stock"
+
 echo
-echo "===== 镜像体积检查（上限 ${IMAGE_LIMIT} 字节 / 82.13 MiB）====="
-ubi="$(ls "$TARGET_DIR"/*-redmi_ax6-squashfs-factory.ubi 2>/dev/null | head -1 || true)"
+echo "===== 镜像体积检查（上限 ${IMAGE_LIMIT} 字节 / 102.5 MiB，MIBIB rootfs 0x6640000）====="
+ubi="$(ls "$TARGET_DIR"/*-redmi_ax6-stock-squashfs-factory.ubi 2>/dev/null | head -1 || true)"
 if [ -n "$ubi" ]; then
 	size=$(stat -c%s "$ubi")
 	echo "$(basename "$ubi"): $size 字节"
@@ -191,10 +210,10 @@ if [ -n "$ubi" ]; then
 	fi
 	echo "剩余余量: $((IMAGE_LIMIT - size)) 字节"
 else
-	echo "::error title=缺少 factory.ubi::未找到 *-redmi_ax6-squashfs-factory.ubi（U-Boot Web 刷入需要它）"
+	echo "::error title=缺少 factory.ubi::未找到 *-redmi_ax6-stock-squashfs-factory.ubi（U-Boot Web 刷入需要它）"
 	exit 1
 fi
-ls "$TARGET_DIR"/*-redmi_ax6-squashfs-sysupgrade.bin >/dev/null 2>&1 || {
-	echo "::error title=缺少 sysupgrade.bin::未找到 *-redmi_ax6-squashfs-sysupgrade.bin"
+ls "$TARGET_DIR"/*-redmi_ax6-stock-squashfs-sysupgrade.bin >/dev/null 2>&1 || {
+	echo "::error title=缺少 sysupgrade.bin::未找到 *-redmi_ax6-stock-squashfs-sysupgrade.bin"
 	exit 1
 }
