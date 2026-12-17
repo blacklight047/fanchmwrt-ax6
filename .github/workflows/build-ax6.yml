@@ -53,16 +53,20 @@ jobs:
       - name: 安装构建依赖
         run: |
           set -euo pipefail
+          rm -f /tmp/apt.log
           for i in 1 2 3; do
             echo "=== apt 第 $i 次尝试 ==="
-            if sudo apt-get update && sudo apt-get install -y build-essential clang flex bison g++ gawk \
+            if { sudo apt-get update && sudo apt-get install -y build-essential clang flex bison g++ gawk \
               gettext git libncurses-dev libssl-dev libelf-dev python3-dev \
               python3-setuptools python3-pyelf-tools rsync swig unzip \
-              zlib1g-dev file wget ccache; then
+              zlib1g-dev file wget ccache; } 2>&1 | tee -a /tmp/apt.log; then
               exit 0
             fi
             echo "::warning title=apt 失败::第 $i 次失败，稍后重试"
-            if [ "$i" = "3" ]; then exit 1; fi
+            if [ "$i" = "3" ]; then
+              echo "::error title=apt 错误摘要::$(tail -n 12 /tmp/apt.log | tr '\n' '|' | cut -c1-1200)"
+              exit 1
+            fi
             sleep 20
           done
 
