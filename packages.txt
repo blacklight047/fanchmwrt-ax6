@@ -1,0 +1,28 @@
+# 红米 AX6（qualcommax/ipq807x）在 fanchmwrt 默认包之外的额外集成
+#
+# 已核对 fanchmwrt/fanchmwrt @ fanchmwrt-25.12.6，避免重复：
+#   - 默认包（include/target.mk 的 DEFAULT_PACKAGES.router）已含：
+#       luci、luci-theme-fanchmwrt、luci-app-upnp、dnsmasq-full、firewall4、
+#       ip-full、kmod-tun、kmod-inet-diag、kmod-nft-tproxy、ipset
+#     => UPnP 应用本体、OpenClash 的大部分内核依赖都不需要再加
+#   - fanchmwrt 默认没有：OpenClash、基础界面/防火墙/软件包管理/UPnP 的中文包、
+#     软件源镜像、10.0.0.1 默认 LAN（默认仍是 192.168.1.1）、默认 LuCI 语言
+#
+# OpenClash 本体（luci-app-openclash）不在任何 feed 里，由 scripts/build.sh
+# 从 vernesong/OpenClash 浅拉取后放进 package/。
+
+# ---- 中文界面 ----
+luci-i18n-base-zh-cn
+luci-i18n-firewall-zh-cn
+luci-i18n-package-manager-zh-cn
+luci-i18n-upnp-zh-cn
+
+# ---- OpenClash ----
+# 包本身由构建脚本注入。它的 Makefile DEPENDS 会自动拉 bash/curl/ruby/ruby-yaml/unzip，
+# luci-compat 在它的 config 里也是 default y；这里仍显式列出，便于缺包校验。
+luci-app-openclash
+luci-compat
+
+# ---- UPnP ----
+# luci-app-upnp 已是 fanchmwrt 默认包；中文包见上面，这里只补 nftables 版守护进程
+miniupnpd-nftables
